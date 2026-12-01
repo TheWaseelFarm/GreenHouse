@@ -31,7 +31,9 @@ const MAC = process.env.ECOWITT_MAC || '1C:8F:57:37:33:2F';
 //       is the evaporative-pad output (the coolest interior point).
 //   WN31 CH2 (temp_and_humidity_ch2)    → MIDDLE of the house   → mid_temp
 //   WN31 CH3 (temp_and_humidity_ch3)    → FAR END               → far_end_temp
-//   WN31 CH1 (temp_and_humidity_ch1)    → OUTDOOR (outside)      → outdoor_temp
+//   WN31 CH4 (temp_and_humidity_ch4)    → OUTDOOR (outside)      → outdoor_temp
+//   WN31 CH1 is a stray sensor inside the owner's house — NOT the greenhouse
+//     and NOT outdoors — so it is deliberately ignored (never read).
 //   The headline greenhouse air (temperature/humidity) is the FAIR (simple)
 //   average of the three interior points above — owner's choice, no weights.
 //   WH46 (co2_aqi_combo)                → CO2 only (its own T/RH no longer used)
@@ -100,10 +102,11 @@ module.exports = async (req, res) => {
     const combo = d.co2_aqi_combo || {};
     const co2 = combo.co2 != null ? Math.round(val(combo.co2)) : 0;
 
-    // Outdoor air — WN31 CH1, physically outside.
-    const ch1 = d.temp_and_humidity_ch1 || {};
-    const outdoor_temp     = validTemp(val(ch1.temperature));
-    const outdoor_humidity = pct(val(ch1.humidity));
+    // Outdoor air — WN31 CH4, physically outside. (CH1 is a stray sensor in the
+    // owner's house and is deliberately not read.)
+    const ch4 = d.temp_and_humidity_ch4 || {};
+    const outdoor_temp     = validTemp(val(ch4.temperature));
+    const outdoor_humidity = pct(val(ch4.humidity));
 
     // Inside (interior average) vs outside delta. Negative = house is cooler
     // than outdoors (cooling is working).
@@ -213,7 +216,7 @@ module.exports = async (req, res) => {
         middle:    { temp: mid_temp, hum: mid_humidity, source: 'WN31 CH2' },
         far_end:   { temp: far_end_temp, hum: far_end_humidity, source: 'WN31 CH3' },
       },
-      outdoor: { temp: outdoor_temp, hum: outdoor_humidity, source: 'WN31 CH1' },
+      outdoor: { temp: outdoor_temp, hum: outdoor_humidity, source: 'WN31 CH4' },
       co2, temp, humidity, vpd,
       temp_weighted, hum_weighted, cooling_delta,
       hub_temp, hub_humidity, mid_temp, mid_humidity,

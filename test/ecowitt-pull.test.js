@@ -26,9 +26,10 @@ const PAYLOAD = {
     indoor:  { temperature: m(18), humidity: m(70) },          // gateway → BEGINNING / wet wall
     co2_aqi_combo: { co2: m(450) },                            // CO2 only
     t_rh_aqi_combo: { temperature: m(21.7), humidity: m(51) }, // WH46 T/RH — NOT used for air
-    temp_and_humidity_ch1: { temperature: m(30),   humidity: m(19) }, // CH1 → OUTDOOR
+    temp_and_humidity_ch1: { temperature: m(26),   humidity: m(40) }, // CH1 → IN HOUSE (ignored)
     temp_and_humidity_ch2: { temperature: m(22),   humidity: m(60) }, // CH2 → MIDDLE
     temp_and_humidity_ch3: { temperature: m(24),   humidity: m(55) }, // CH3 → FAR END
+    temp_and_humidity_ch4: { temperature: m(30),   humidity: m(19) }, // CH4 → OUTDOOR
     temp_ch1: { temperature: m(21.5) }, // irrigation / working tank
     temp_ch2: { temperature: m(24.3) }, // supply / storage tank
     soil_ch1: { soilmoisture: m(22), ad: m(143) }, // WH51 soil moisture (L4·T20·lv6)
@@ -53,7 +54,7 @@ describe('api/ecowitt-pull', () => {
     expect(res.statusCode).toBe(401);
   });
 
-  it('maps gateway/CH2/CH3 to the 3 interior points, fair-averages them, CH1 outdoor', async () => {
+  it('maps gateway/CH2/CH3 to the 3 interior points, fair-averages them, CH4 outdoor, CH1 ignored', async () => {
     mockEcowitt();
     let saved;
     nock(SUPA).post('/rest/v1/readings', (b) => { saved = b; return true; }).reply(201, '');
@@ -66,12 +67,14 @@ describe('api/ecowitt-pull', () => {
     expect(res.body.source).toBe('ecowitt-api');
 
     // Three interior points: beginning=gateway(18/70), middle=CH2(22/60),
-    // far end=CH3(24/55). WH46's own 21.7/51 is NOT used for air.
+    // far end=CH3(24/55). WH46's own 21.7/51 is NOT used for air, and CH1
+    // (26/40, the stray sensor in the owner's house) must NOT be blended in.
     expect(res.body.hub_temp).toBe(18);
     expect(res.body.mid_temp).toBe(22);
     expect(res.body.far_end_temp).toBe(24);
 
-    // Headline = fair average: temp (18+22+24)/3 = 21.3; hum (70+60+55)/3 = 62.
+    // Headline = fair average of the 3 interior points only: (18+22+24)/3 = 21.3;
+    // hum (70+60+55)/3 = 62. If CH1 leaked in, this would be 22.5 — so it guards.
     expect(res.body.temp).toBe(21.3);
     expect(res.body.humidity).toBe(62);
     expect(res.body.temp_weighted).toBe(21.3);

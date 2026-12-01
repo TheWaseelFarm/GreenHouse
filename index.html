@@ -564,9 +564,9 @@ body.noscroll{overflow:hidden}
     </div>
     <div id="sshum" class="zone-strip">
       <span class="zone-strip-label">&#x1F4A7; Humidity Zone:</span>
-      <button class="zbtn zactive" onclick="zoneClick(this,'hum','weighted')">Greenhouse Air (WH46)</button>
+      <button class="zbtn zactive" onclick="zoneClick(this,'hum','weighted')">Greenhouse Air (avg 3)</button>
     </div>
-    <div class="chart-note" id="chartNote">Greenhouse air — WH46 interim sensor (CH1 removed pending location check)</div>
+    <div class="chart-note" id="chartNote">Greenhouse air — fair average of 3 interior points (beginning · middle · far end)</div>
     <div id="chartCoverage" style="display:none;margin-top:8px;padding:8px 11px;border-radius:9px;background:rgba(196,57,43,.08);border:1px solid rgba(196,57,43,.2);color:#8B2A1E;font-size:.66rem;font-weight:700;line-height:1.5"></div>
     <button class="refresh-btn" style="margin-top:14px" onclick="doRefresh(this)"><i class="ti ti-refresh"></i>Refresh Data &mdash; &#x62A;&#x62D;&#x62F;&#x64A;&#x62B; &#x627;&#x644;&#x628;&#x64A;&#x627;&#x646;&#x627;&#x62A;</button>
   </section>
@@ -1011,7 +1011,7 @@ function renderFreshness(){
 // rides out transient SwitchBot rate-limit blips.
 const SENSORS={
   canopy:{en:'Greenhouse Air (avg of 3)',ar:'هواء البيت (متوسط 3)'},
-  outdoor:{en:'Outdoor Meter (CH1)',ar:'حساس الخارج (CH1)'},
+  outdoor:{en:'Outdoor Meter (CH4)',ar:'حساس الخارج (CH4)'},
   farend:{en:'Far-End Meter',ar:'حساس الطرف البعيد'},
   water:{en:'Water Temp Probes',ar:'حساسات حرارة الماء'}
 };
@@ -1393,7 +1393,7 @@ function renderZones(){
     cv.style.color=delta>=0?'#16894E':'var(--gold)';
     $('clDesc').innerHTML=(delta>=0?'الداخل أدفأ من الخارج':'الداخل أبرد من الخارج');
   } else {
-    cv.textContent='—';cv.style.color='var(--muted)';$('clDesc').innerHTML='بانتظار حسّاس الخارج (CH1)';
+    cv.textContent='—';cv.style.color='var(--muted)';$('clDesc').innerHTML='بانتظار حسّاس الخارج (CH4)';
   }
   const w1El=$('w1Status');
   if(w1El){w1El.textContent=w1?'🚨 LEAK DETECTED':'✓ No leak';w1El.style.color=w1?'var(--danger)':'#16894E';w1El.style.fontWeight='800';}
@@ -1949,7 +1949,7 @@ function renderCoolingScore(){
   }
   if(naNote)naNote.style.display='none';
   if(desc)desc.style.display='';
-  if(src)src.textContent=_ar?'حساس الخارج (WN31 CH1) · مباشر':'Outdoor meter (WN31 CH1) · live';
+  if(src)src.textContent=_ar?'حساس الخارج (WN31 CH4) · مباشر':'Outdoor meter (WN31 CH4) · live';
   // When the canopy is already comfortable (cooling is succeeding) or the
   // outside air is mild (no cooling demand — e.g. a cool night), the system is
   // performing as intended. Report 100 rather than a misleading low score
