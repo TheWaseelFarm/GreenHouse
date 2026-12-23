@@ -2,7 +2,7 @@
   "version": 2,
   "routes": [
     { "src": "/api/auth/(login|logout|check|request-access|access-requests|review-request|change-password)", "dest": "/api/auth.js?_a=$1" },
-    { "src": "/api/(history|save-reading|incidents|council|field-log-save|field-log-list)", "dest": "/api/data.js?_a=$1" },
+    { "src": "/api/(history|save-reading|incidents|council|field-log-save|field-log-list|harvest-save|harvest-list)", "dest": "/api/data.js?_a=$1" },
     { "src": "/api/tuya/(devices|status|command)",       "dest": "/api/tuya.js?_a=$1" },
     { "src": "/api/ask-council",                          "dest": "/api/ask-council.js" },
     { "src": "/api/ingest",                               "dest": "/api/ingest.js" },
