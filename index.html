@@ -308,6 +308,7 @@ body.noscroll{overflow:hidden}
     <a onclick="navClick(this,null);openReports()"><i class="ti ti-file-analytics"></i><span data-i18n="nav_reports">Operations Report</span></a>
     <a onclick="navClick(this,null);openGreenhouseJournal()"><i class="ti ti-building-warehouse"></i><span data-i18n="nav_ghjournal">Greenhouse Journal</span></a>
     <a onclick="navClick(this,null);openPlantJournal()"><i class="ti ti-plant-2"></i><span data-i18n="nav_plantlog">Plant Journal</span></a>
+    <a onclick="navClick(this,null);openInventory()"><i class="ti ti-packages"></i><span data-i18n="nav_inventory">Inventory</span></a>
     <a onclick="navClick(this,null);openQrLabels()"><i class="ti ti-qrcode"></i><span data-i18n="nav_qrlabels">QR Plant Labels</span></a>
     <a onclick="navClick(this,null);openCouncil()"><i class="ti ti-brain"></i><span data-i18n="nav_council">Expert Council</span></a>
     <a id="acctToggle" onclick="toggleAcct()"><i class="ti ti-settings"></i><span data-i18n="nav_account">Account &amp; Settings</span><i class="ti ti-chevron-down" style="margin-inline-start:auto;font-size:.9em;opacity:.7"></i></a>
@@ -887,6 +888,80 @@ body.lang-ar #chartTitle{display:none}
   </div>
 </div>
 
+<!-- Inventory (المخزون) — Mohammed logs every harvest weighing (in) and every
+     outflow (Grove / direct sale / personal use / waste). The view accumulates
+     them into production KPIs: stock on hand, kg per plant, waste %, average
+     berry weight, season projection and profit. -->
+<style>
+.inv-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.inv-kpi{background:#fff;border:1px solid var(--border);border-radius:12px;padding:11px 13px}
+.inv-kpi b{display:block;font-size:1.25rem;font-weight:950;color:var(--deep);font-family:var(--mono);margin-top:3px}
+.inv-kpi span{font-size:.66rem;font-weight:800;color:var(--muted);letter-spacing:.02em}
+.inv-kpi small{display:block;font-size:.62rem;color:var(--muted);font-weight:700;margin-top:2px}
+.inv-kpi.hl{background:linear-gradient(135deg,#eef3ea,#fff);border-color:rgba(6,68,46,.28)}
+.inv-kpi.neg b{color:var(--danger)} .inv-kpi.pos b{color:#16894E}
+.inv-sec{font-size:.72rem;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:18px 0 8px}
+.inv-cfg summary{cursor:pointer;font-size:.78rem;font-weight:900;color:var(--deep);padding:8px 0}
+.inv-cfg .fl-grid2{margin-top:8px}
+.inv-note{font-size:.68rem;color:var(--muted);font-weight:700;margin-top:6px;line-height:1.5}
+#invOverlay.rtl .rep-body{direction:rtl;text-align:right}
+@media(max-width:560px){.inv-kpis{grid-template-columns:1fr 1fr}.rep-body{padding:18px 14px}}
+</style>
+<div class="reports-overlay" id="invOverlay">
+  <div class="reports-panel">
+    <div class="rep-header">
+      <div><h2><i class="ti ti-packages" style="margin-right:8px"></i><span id="invTitle">Inventory</span></h2><div class="rep-header-ar" id="invSub"></div></div>
+      <button class="rep-close" onclick="closeInventory()" aria-label="Close"><i class="ti ti-x"></i></button>
+    </div>
+    <div class="rep-body">
+      <form class="fl-form" id="invForm" onsubmit="submitInventory(event)">
+        <div class="fl-typebar">
+          <button type="button" class="fl-type on" id="invTypeIn" onclick="invSetType('harvest')">📥 <span id="invTIn"></span></button>
+          <button type="button" class="fl-type" id="invTypeOut" onclick="invSetType('out')">📤 <span id="invTOut"></span></button>
+        </div>
+        <div class="fl-grid2">
+          <div class="fl-row"><label class="fl-lbl" id="invLDate"></label><input type="date" id="invDate" class="fl-input"></div>
+          <div class="fl-row"><label class="fl-lbl" id="invLVar"></label>
+            <select id="invVariety" class="fl-input"><option value="albion">Albion · ألبيون</option><option value="festival">Festival · فيستيفال</option></select></div>
+          <div class="fl-row inv-in"><label class="fl-lbl" id="invLLine"></label>
+            <select id="invLine" class="fl-input"><option value="">—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>
+          <div class="fl-row inv-out" style="display:none"><label class="fl-lbl" id="invLDest"></label>
+            <select id="invDest" class="fl-input"></select></div>
+          <div class="fl-row"><label class="fl-lbl" id="invLKg"></label><input type="number" id="invKg" class="fl-input" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></div>
+          <div class="fl-row inv-in"><label class="fl-lbl" id="invLRej"></label><input type="number" id="invRej" class="fl-input" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></div>
+          <div class="fl-row inv-in"><label class="fl-lbl" id="invLSample"></label><input type="number" id="invSample" class="fl-input" step="1" min="0" inputmode="decimal" placeholder="g"></div>
+          <div class="fl-row inv-out" style="display:none"><label class="fl-lbl" id="invLPun"></label><input type="number" id="invPun" class="fl-input" step="1" min="0" inputmode="numeric"></div>
+        </div>
+        <div class="fl-row" style="margin-top:12px"><label class="fl-lbl" id="invLPhoto"></label>
+          <input type="file" id="invPhotos" class="fl-input" accept="image/*" capture="environment" multiple onchange="invPreview()">
+          <div class="fl-preview" id="invPreviewBox"></div></div>
+        <div class="fl-row"><label class="fl-lbl" id="invLNote"></label><input type="text" id="invNote" class="fl-input" maxlength="300"></div>
+        <button type="submit" class="fl-submit" id="invSubmit"></button>
+        <div class="fl-msg" id="invMsg"></div>
+      </form>
+      <div id="invDash"><div class="rep-loading">…</div></div>
+      <details class="inv-cfg" id="invCfg">
+        <summary id="invCfgTitle"></summary>
+        <div class="fl-grid2">
+          <div class="fl-row"><label class="fl-lbl" id="invCPa"></label><input type="number" id="cfgPlantsA" class="fl-input" oninput="invSaveCfg()"></div>
+          <div class="fl-row"><label class="fl-lbl" id="invCPf"></label><input type="number" id="cfgPlantsF" class="fl-input" oninput="invSaveCfg()"></div>
+          <div class="fl-row"><label class="fl-lbl" id="invCGa"></label><input type="number" step="0.5" id="cfgGroveA" class="fl-input" oninput="invSaveCfg()"></div>
+          <div class="fl-row"><label class="fl-lbl" id="invCGf"></label><input type="number" step="0.5" id="cfgGroveF" class="fl-input" oninput="invSaveCfg()"></div>
+          <div class="fl-row"><label class="fl-lbl" id="invCDa"></label><input type="number" step="0.5" id="cfgDirectA" class="fl-input" oninput="invSaveCfg()"></div>
+          <div class="fl-row"><label class="fl-lbl" id="invCDf"></label><input type="number" step="0.5" id="cfgDirectF" class="fl-input" oninput="invSaveCfg()"></div>
+          <div class="fl-row"><label class="fl-lbl" id="invCComm"></label><input type="number" step="1" id="cfgComm" class="fl-input" oninput="invSaveCfg()"></div>
+          <div class="fl-row"><label class="fl-lbl" id="invCFixed"></label><input type="number" step="100" id="cfgFixed" class="fl-input" oninput="invSaveCfg()"></div>
+          <div class="fl-row"><label class="fl-lbl" id="invCVar"></label><input type="number" step="0.05" id="cfgVarCost" class="fl-input" oninput="invSaveCfg()"></div>
+          <div class="fl-row"><label class="fl-lbl" id="invCEnd"></label><input type="date" id="cfgEnd" class="fl-input" oninput="invSaveCfg()"></div>
+        </div>
+        <div class="inv-note" id="invCfgNote"></div>
+      </details>
+      <div class="inv-sec" id="invRecentTitle"></div>
+      <div id="invRecent"></div>
+    </div>
+  </div>
+</div>
+
 <script>
 // Wet-wall zone sensor. Was the Hub 2 (FDD0AE072D7C); replaced Sep 2026 with a
 // SwitchBot Meter mounted at the same wet-wall location (BLE MAC E8:55:05:46:2A:46
@@ -910,6 +985,7 @@ const I18N={
   nav_trends:{en:'Climate Trends',ar:'اتجاهات المناخ'},nav_alerts:{en:'Alerts',ar:'التنبيهات'},
   nav_reports:{en:'Operations Report',ar:'تقرير العمليات'},nav_plantlog:{en:'Plant Journal',ar:'سجل النبات'},
   nav_ghjournal:{en:'Greenhouse Journal',ar:'سجل البيت المحمي'},
+  nav_inventory:{en:'Inventory',ar:'المخزون'},
   nav_qrlabels:{en:'QR Plant Labels',ar:'باركود المواقع'},
   nav_council:{en:'Expert Council',ar:'المجلس الاستشاري'},nav_access:{en:'Access Requests',ar:'طلبات الوصول'},
   nav_password:{en:'Change Password',ar:'تغيير كلمة المرور'},nav_settings:{en:'Settings',ar:'الإعدادات'},
@@ -939,6 +1015,7 @@ function applySiteLang(){
   try{if(typeof renderFreshness==='function')renderFreshness();}catch(_){}
   try{if(typeof renderSensorHealth==='function')renderSensorHealth();}catch(_){}
   try{if(typeof qrApplyLang==='function'&&$('qrOverlay')&&$('qrOverlay').classList.contains('open'))qrApplyLang();}catch(_){}
+  try{if(typeof invApplyLang==='function'&&$('invOverlay')&&$('invOverlay').classList.contains('open')){invApplyLang();invRender();}}catch(_){}
 }
 function setSiteLang(l){siteLang=l;try{localStorage.setItem('wf_lang',l);}catch(_){}applySiteLang();}
 function toggleSiteLang(){setSiteLang(siteLang==='ar'?'en':'ar');}
@@ -3201,6 +3278,179 @@ document.addEventListener('DOMContentLoaded',function(){
     </div>
   </div>
 </div>
+
+<script>
+// ── Inventory (المخزون) ─────────────────────────────────────────────────────
+// Harvest weighings (in) and outflows (out) from /api/harvest-list, rolled up
+// into production and profit KPIs. Pricing/cost assumptions are owner inputs
+// kept per browser (localStorage); everything else comes from the shared log.
+const INV_PUNNET_KG=0.25;
+const INV_T={
+  title:{en:'Inventory',ar:'المخزون'},sub:{en:'Harvest in · Outflows · Production KPIs',ar:'الوارد · الخارج · مؤشرات الإنتاج'},
+  tIn:{en:'Harvest in',ar:'تسجيل وارد (قطفة)'},tOut:{en:'Outflow',ar:'تسجيل خارج'},
+  date:{en:'Date',ar:'التاريخ'},variety:{en:'Variety',ar:'الصنف'},line:{en:'Line',ar:'الخط'},dest:{en:'Destination',ar:'وجهة الخارج'},
+  kgIn:{en:'Total weight (kg)',ar:'الوزن الإجمالي (كغ)'},kgOut:{en:'Weight out (kg)',ar:'الوزن الخارج (كغ)'},
+  rej:{en:'Rejected (kg)',ar:'المرفوض (كغ)'},sample:{en:'10-berry sample (g) — optional',ar:'وزن ١٠ حبات (غ) — اختياري'},
+  pun:{en:'Punnets (optional)',ar:'عدد العلب (اختياري)'},photo:{en:'Crop photos',ar:'صور المحصول'},note:{en:'Note',ar:'ملاحظة'},
+  save:{en:'Save',ar:'حفظ'},saving:{en:'Saving…',ar:'جارٍ الحفظ…'},saved:{en:'✓ Saved',ar:'✓ تم الحفظ'},
+  needKg:{en:'Enter the weight in kg.',ar:'أدخل الوزن بالكيلوغرام.'},
+  d_grove:{en:'Grove (sold)',ar:'قروڤ (مبيع)'},d_direct:{en:'Direct sale',ar:'بيع مباشر'},d_personal:{en:'Personal / home (free)',ar:'استخدام شخصي / البيت (مجاني)'},d_waste:{en:'Waste / spoiled',ar:'هدر / تالف'},
+  albion:{en:'Albion',ar:'ألبيون'},festival:{en:'Festival',ar:'فيستيفال'},
+  k_total:{en:'Total harvested',ar:'إجمالي المقطوف'},k_sell:{en:'Sellable',ar:'الصالح للبيع'},k_rej:{en:'Grading waste',ar:'نسبة المرفوض'},
+  k_stock:{en:'Stock on hand',ar:'المخزون الحالي'},k_out:{en:'Total out',ar:'إجمالي الخارج'},k_berry:{en:'Avg berry',ar:'متوسط وزن الحبة'},
+  k_perplant:{en:'Yield per plant',ar:'إنتاج النبتة'},k_days:{en:'Harvest days',ar:'أيام القطف'},k_daily:{en:'Daily average',ar:'المتوسط اليومي'},
+  k_proj:{en:'Season projection',ar:'توقع الموسم'},k_projp:{en:'Projected punnets',ar:'العلب المتوقعة'},
+  k_rev:{en:'Revenue so far',ar:'الإيراد حتى الآن'},k_prev:{en:'Projected revenue',ar:'الإيراد المتوقع'},k_cost:{en:'Season costs',ar:'تكاليف الموسم'},k_profit:{en:'Projected profit',ar:'الربح المتوقع'},
+  s_prod:{en:'Production',ar:'الإنتاج'},s_flow:{en:'Where the fruit went',ar:'أين ذهب المحصول'},s_var:{en:'By variety',ar:'حسب الصنف'},s_fin:{en:'Financials (estimate)',ar:'المالية (تقديرية)'},
+  recent:{en:'Recent entries',ar:'آخر التسجيلات'},none:{en:'No entries yet — log the first harvest above.',ar:'لا توجد تسجيلات بعد — سجّل أول قطفة بالأعلى.'},
+  needPrice:{en:'set prices in settings',ar:'أدخل الأسعار في الإعدادات'},est:{en:'estimate',ar:'تقدير'},
+  kgUnit:{en:'kg',ar:'كغ'},gUnit:{en:'g',ar:'غ'},sar:{en:'SAR',ar:'ريال'},
+  cfg:{en:'⚙️ Pricing & cost assumptions',ar:'⚙️ إعدادات الأسعار والتكاليف'},
+  cPa:{en:'Albion plants',ar:'عدد نباتات ألبيون'},cPf:{en:'Festival plants',ar:'عدد نباتات فيستيفال'},
+  cGa:{en:'Albion punnet price on Grove (SAR)',ar:'سعر علبة ألبيون في قروڤ (ريال)'},cGf:{en:'Festival punnet price on Grove (SAR)',ar:'سعر علبة فيستيفال في قروڤ (ريال)'},
+  cDa:{en:'Albion direct price (SAR)',ar:'سعر ألبيون للبيع المباشر (ريال)'},cDf:{en:'Festival direct price (SAR)',ar:'سعر فيستيفال للبيع المباشر (ريال)'},
+  cComm:{en:'Grove commission (%)',ar:'عمولة قروڤ (٪)'},cFixed:{en:'Annual fixed costs (SAR)',ar:'التكاليف الثابتة السنوية (ريال)'},
+  cVar:{en:'Cost per punnet — box + sticker (SAR)',ar:'تكلفة العلبة + الستيكر (ريال)'},cEnd:{en:'Season end',ar:'نهاية الموسم'},
+  cfgNote:{en:'Punnet = 250 g. Personal use and waste earn nothing but are tracked so they are not counted as missing sales. Assumptions are saved on this device only.',ar:'العلبة = ٢٥٠ غ. الاستخدام الشخصي والهدر بلا إيراد، لكن يُسجّلان حتى لا يُحسبا كمبيعات مفقودة. الإعدادات تُحفظ على هذا الجهاز فقط.'},
+  by:{en:'by',ar:'بواسطة'},rejShort:{en:'rejected',ar:'مرفوض'},punShort:{en:'punnets',ar:'علبة'}
+};
+const it_=k=>(INV_T[k]||{})[siteLang]||(INV_T[k]||{}).en||k;
+const INV_DEF={plantsA:5000,plantsF:5000,groveA:'',groveF:'',directA:'',directF:'',comm:25,fixed:44450,varCost:0.45,end:'2027-05-31'};
+let invType='harvest',_inv=[];
+function invCfg(){let c={};try{c=JSON.parse(localStorage.getItem('wf_inv_cfg')||'{}')||{};}catch(_){}return Object.assign({},INV_DEF,c);}
+const INV_CFG_IDS={plantsA:'cfgPlantsA',plantsF:'cfgPlantsF',groveA:'cfgGroveA',groveF:'cfgGroveF',directA:'cfgDirectA',directF:'cfgDirectF',comm:'cfgComm',fixed:'cfgFixed',varCost:'cfgVarCost',end:'cfgEnd'};
+function invFillCfg(){const c=invCfg();for(const k in INV_CFG_IDS){const el=$(INV_CFG_IDS[k]);if(el)el.value=c[k];}}
+function invSaveCfg(){const c={};for(const k in INV_CFG_IDS){const el=$(INV_CFG_IDS[k]);if(el)c[k]=el.value;}try{localStorage.setItem('wf_inv_cfg',JSON.stringify(c));}catch(_){}invRender();}
+function invApplyLang(){
+  const set=(id,k)=>{const el=$(id);if(el)el.textContent=it_(k);};
+  $('invOverlay').classList.toggle('rtl',siteLang==='ar');
+  set('invTitle','title');set('invSub','sub');set('invTIn','tIn');set('invTOut','tOut');set('invLDate','date');set('invLVar','variety');
+  set('invLLine','line');set('invLDest','dest');set('invLKg',invType==='out'?'kgOut':'kgIn');set('invLRej','rej');set('invLSample','sample');
+  set('invLPun','pun');set('invLPhoto','photo');set('invLNote','note');set('invSubmit','save');set('invCfgTitle','cfg');set('invRecentTitle','recent');
+  set('invCPa','cPa');set('invCPf','cPf');set('invCGa','cGa');set('invCGf','cGf');set('invCDa','cDa');set('invCDf','cDf');set('invCComm','cComm');
+  set('invCFixed','cFixed');set('invCVar','cVar');set('invCEnd','cEnd');set('invCfgNote','cfgNote');
+  const d=$('invDest'),cur=d.value;d.innerHTML=['grove','direct','personal','waste'].map(v=>`<option value="${v}">${esc(it_('d_'+v))}</option>`).join('');if(cur)d.value=cur;
+}
+function invSetType(t){
+  invType=t;$('invTypeIn').classList.toggle('on',t==='harvest');$('invTypeOut').classList.toggle('on',t==='out');
+  document.querySelectorAll('#invForm .inv-in').forEach(e=>e.style.display=t==='harvest'?'':'none');
+  document.querySelectorAll('#invForm .inv-out').forEach(e=>e.style.display=t==='out'?'':'none');
+  invApplyLang();
+}
+function openInventory(){
+  const ov=$('invOverlay');ov.classList.add('open');lockScroll(true);
+  if(!ov._init){ov._init=true;ov.addEventListener('click',e=>{if(e.target===ov)closeInventory();});}
+  if(!$('invDate').value)$('invDate').value=new Date(Date.now()+3*3600e3).toISOString().slice(0,10);
+  invFillCfg();invSetType(invType);loadInventory();
+}
+function closeInventory(){$('invOverlay').classList.remove('open');lockScroll(false);}
+function invPreview(){const box=$('invPreviewBox');box.innerHTML='';Array.from($('invPhotos').files||[]).slice(0,6).forEach(f=>{const im=document.createElement('img');im.src=URL.createObjectURL(f);box.appendChild(im);});}
+async function loadInventory(){
+  try{const r=await fetch('/api/harvest-list');const j=await r.json();_inv=Array.isArray(j)?j:[];}catch(_){_inv=[];}
+  invRender();
+}
+async function submitInventory(e){
+  e.preventDefault();
+  const btn=$('invSubmit'),msg=$('invMsg');const kg=$('invKg').value;
+  if(!(parseFloat(kg)>0)){msg.style.display='block';msg.style.color='var(--danger)';msg.textContent=it_('needKg');return;}
+  const payload={entry_type:invType,harvest_date:$('invDate').value,variety:$('invVariety').value,gross_kg:kg,note:$('invNote').value,photos:[]};
+  if(invType==='harvest')Object.assign(payload,{line:$('invLine').value,rejected_kg:$('invRej').value,sample_g:$('invSample').value});
+  else Object.assign(payload,{destination:$('invDest').value,punnets:$('invPun').value});
+  btn.disabled=true;btn.textContent=it_('saving');msg.style.display='none';
+  try{
+    for(const f of Array.from($('invPhotos').files||[]).slice(0,6)){try{payload.photos.push(await flCompress(f));}catch(_){}}
+    const res=await fetch('/api/harvest-save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const data=await res.json();if(!res.ok)throw new Error(data.error||'Save failed');
+    msg.style.display='block';msg.style.color='#16894E';msg.textContent=it_('saved');
+    ['invKg','invRej','invSample','invPun','invNote','invPhotos'].forEach(id=>{const el=$(id);if(el)el.value='';});$('invPreviewBox').innerHTML='';
+    loadInventory();
+  }catch(err){msg.style.display='block';msg.style.color='var(--danger)';msg.textContent='✕ '+err.message;}
+  finally{btn.disabled=false;btn.textContent=it_('save');}
+}
+// Pure roll-up of the log into KPIs (exposed for testing in the console).
+function invSummarize(rows,cfg,today){
+  const n=v=>{const x=parseFloat(v);return isFinite(x)?x:0;};
+  const V=['albion','festival'],D=['grove','direct','personal','waste'];
+  const s={gross:0,rej:0,sell:0,out:0,dest:{},vars:{},sampleG:0,sampleN:0,days:new Set(),first:null};
+  D.forEach(d=>s.dest[d]=0);V.forEach(v=>s.vars[v]={gross:0,rej:0,sell:0,out:0,dest:{grove:0,direct:0,personal:0,waste:0}});
+  rows.forEach(r=>{
+    const v=s.vars[r.variety];if(!v)return;const kg=n(r.gross_kg);
+    if(r.entry_type==='out'){s.out+=kg;v.out+=kg;if(D.includes(r.destination)){s.dest[r.destination]+=kg;v.dest[r.destination]+=kg;}}
+    else{const rj=Math.min(n(r.rejected_kg),kg);s.gross+=kg;s.rej+=rj;s.sell+=kg-rj;v.gross+=kg;v.rej+=rj;v.sell+=kg-rj;
+      if(n(r.sample_g)>0){s.sampleG+=n(r.sample_g);s.sampleN+=10;}
+      if(r.harvest_date){s.days.add(r.harvest_date);if(!s.first||r.harvest_date<s.first)s.first=r.harvest_date;}}
+  });
+  const plants={albion:n(cfg.plantsA),festival:n(cfg.plantsF)};
+  const day=d=>new Date(d+'T00:00:00Z').getTime();
+  const elapsed=s.first?Math.max(1,Math.round((day(today)-day(s.first))/864e5)+1):0;
+  const remaining=cfg.end&&s.first?Math.max(0,Math.round((day(cfg.end)-day(today))/864e5)):0;
+  const price={grove:{albion:n(cfg.groveA),festival:n(cfg.groveF)},direct:{albion:n(cfg.directA),festival:n(cfg.directF)}};
+  const keep=1-n(cfg.comm)/100;
+  let revSoFar=0,projRev=0,projPun=0,missingPrice=false;
+  V.forEach(k=>{
+    const v=s.vars[k];
+    v.perPlantG=plants[k]>0?v.sell*1000/plants[k]:null;
+    v.projSell=elapsed?v.sell+(v.sell/elapsed)*remaining:0;
+    v.stock=v.sell-v.out;
+    const pg=price.grove[k],pd=price.direct[k];
+    revSoFar+=(v.dest.grove/INV_PUNNET_KG)*pg*keep+(v.dest.direct/INV_PUNNET_KG)*pd;
+    // Project with this variety's actual outflow mix so far; until anything has
+    // left, assume all sellable fruit goes to Grove.
+    const outT=v.dest.grove+v.dest.direct+v.dest.personal+v.dest.waste;
+    const mix=outT>0?{grove:v.dest.grove/outT,direct:v.dest.direct/outT}:{grove:1,direct:0};
+    const soldPun=v.projSell*(mix.grove+mix.direct)/INV_PUNNET_KG;
+    projPun+=soldPun;
+    projRev+=(v.projSell*mix.grove/INV_PUNNET_KG)*pg*keep+(v.projSell*mix.direct/INV_PUNNET_KG)*pd;
+    if(v.sell>0&&((mix.grove>0&&!pg)||(mix.direct>0&&!pd)))missingPrice=true;
+  });
+  const projSell=V.reduce((a,k)=>a+s.vars[k].projSell,0);
+  const costs=n(cfg.fixed)+projPun*n(cfg.varCost);
+  const totalPlants=plants.albion+plants.festival;
+  return {gross:s.gross,rej:s.rej,sell:s.sell,rejPct:s.gross?s.rej/s.gross*100:0,out:s.out,stock:s.sell-s.out,dest:s.dest,vars:s.vars,
+    berryG:s.sampleN?s.sampleG/s.sampleN:null,perPlantG:totalPlants?s.sell*1000/totalPlants:null,days:s.days.size,elapsed,remaining,
+    daily:elapsed?s.sell/elapsed:0,projSell,projPun,revSoFar,projRev,costs,profit:projRev-costs,missingPrice};
+}
+function invRender(){
+  const box=$('invDash');if(!box||!$('invOverlay').classList.contains('open'))return;
+  const today=new Date(Date.now()+3*3600e3).toISOString().slice(0,10);
+  const S_=invSummarize(_inv,invCfg(),today);
+  const f=(x,d=1)=>(x==null||!isFinite(x))?'—':Number(x).toLocaleString(siteLang==='ar'?'ar-SA':'en-US',{maximumFractionDigits:d,minimumFractionDigits:0});
+  const kg=it_('kgUnit'),sar=it_('sar');
+  const card=(k,val,sub,cls)=>`<div class="inv-kpi ${cls||''}"><span>${esc(it_(k))}</span><b>${val}</b>${sub?`<small>${sub}</small>`:''}</div>`;
+  let h=`<div class="inv-sec">${esc(it_('s_prod'))}</div><div class="inv-kpis">`
+   +card('k_total',`${f(S_.gross)} ${kg}`)
+   +card('k_sell',`${f(S_.sell)} ${kg}`)
+   +card('k_rej',`${f(S_.rejPct)}%`,`${f(S_.rej)} ${kg}`)
+   +card('k_stock',`${f(S_.stock)} ${kg}`,`≈ ${f(Math.max(0,S_.stock)/INV_PUNNET_KG,0)} ${esc(it_('punShort'))}`,'hl')
+   +card('k_perplant',`${f(S_.perPlantG,0)} ${it_('gUnit')}`)
+   +card('k_berry',S_.berryG?`${f(S_.berryG)} ${it_('gUnit')}`:'—')
+   +card('k_days',f(S_.days,0))
+   +card('k_daily',`${f(S_.daily)} ${kg}`)
+   +card('k_proj',`${f(S_.projSell,0)} ${kg}`,esc(it_('est')),'hl')
+   +card('k_projp',f(S_.projPun,0),esc(it_('est')))
+   +`</div><div class="inv-sec">${esc(it_('s_flow'))}</div><div class="inv-kpis">`
+   +['grove','direct','personal','waste'].map(d=>card('d_'+d,`${f(S_.dest[d])} ${kg}`,S_.out?`${f(S_.dest[d]/S_.out*100,0)}%`:'')).join('')
+   +card('k_out',`${f(S_.out)} ${kg}`)
+   +`</div><div class="inv-sec">${esc(it_('s_var'))}</div><div class="rep-table-wrap"><table class="rep-table"><thead><tr><th>${esc(it_('variety'))}</th><th>${esc(it_('k_total'))}</th><th>${esc(it_('k_sell'))}</th><th>${esc(it_('k_rej'))}</th><th>${esc(it_('k_perplant'))}</th><th>${esc(it_('k_stock'))}</th><th>${esc(it_('k_proj'))}</th></tr></thead><tbody>`
+   +['albion','festival'].map(k=>{const v=S_.vars[k];return `<tr><td>${esc(it_(k))}</td><td>${f(v.gross)}</td><td>${f(v.sell)}</td><td>${v.gross?f(v.rej/v.gross*100):'—'}%</td><td>${f(v.perPlantG,0)} ${it_('gUnit')}</td><td>${f(v.stock)}</td><td>${f(v.projSell,0)}</td></tr>`;}).join('')
+   +`</tbody></table></div><div class="inv-sec">${esc(it_('s_fin'))}</div><div class="inv-kpis">`
+   +card('k_rev',`${f(S_.revSoFar,0)} ${sar}`)
+   +card('k_prev',`${f(S_.projRev,0)} ${sar}`,S_.missingPrice?esc(it_('needPrice')):esc(it_('est')))
+   +card('k_cost',`${f(S_.costs,0)} ${sar}`)
+   +card('k_profit',`${f(S_.profit,0)} ${sar}`,S_.missingPrice?esc(it_('needPrice')):esc(it_('est')),S_.profit<0?'neg':'pos')
+   +`</div>`;
+  box.innerHTML=h;
+  const rec=$('invRecent');
+  if(!_inv.length){rec.innerHTML=`<div class="rep-loading">${esc(it_('none'))}</div>`;return;}
+  rec.innerHTML=_inv.slice().reverse().slice(0,40).map(r=>{
+    const out=r.entry_type==='out';
+    const head=out?`📤 ${esc(it_('d_'+r.destination))}`:`📥 ${esc(it_('tIn'))}${r.line?` · ${esc(it_('line'))} ${esc(r.line)}`:''}`;
+    const det=`${esc(it_(r.variety))} · <b>${f(r.gross_kg,2)} ${kg}</b>`+(!out&&+r.rejected_kg?` · ${f(r.rejected_kg,2)} ${kg} ${esc(it_('rejShort'))}`:'')+(out&&r.punnets?` · ${esc(r.punnets)} ${esc(it_('punShort'))}`:'')+(!out&&r.sample_g?` · ${f(r.sample_g/10,1)} ${it_('gUnit')}/🍓`:'');
+    const ph=(r.photo_urls||[]).map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="" loading="lazy"></a>`).join('');
+    return `<div class="fl-entry"><div class="fl-entry-top"><span class="fl-entry-date">${esc(r.harvest_date)} — ${head}</span><span class="fl-entry-meta">${esc(it_('by'))} ${esc(r.author||'')}</span></div><div class="fl-note">${det}</div>${r.note?`<div class="fl-note">${esc(r.note)}</div>`:''}${ph?`<div class="fl-photos">${ph}</div>`:''}</div>`;
+  }).join('');
+}
+</script>
 </body>
 </html>
  

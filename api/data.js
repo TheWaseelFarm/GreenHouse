@@ -8,6 +8,8 @@ const handlers = {
   council: require('../_lib/handlers/council'),
   'field-log-save': require('../_lib/handlers/field-log-save'),
   'field-log-list': require('../_lib/handlers/field-log-list'),
+  'harvest-save': require('../_lib/handlers/harvest-save'),
+  'harvest-list': require('../_lib/handlers/harvest-list'),
 };
 
 module.exports = (req, res) => {
