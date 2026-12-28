@@ -17,7 +17,7 @@ create table if not exists harvest_logs (
   harvest_date  date        not null default current_date,
   line          smallint,                         -- greenhouse line 1..6
   variety       text        not null,             -- 'albion' | 'festival'
-  entry_type    text        not null default 'harvest', -- 'harvest' | 'out'
+  entry_type    text        not null default 'harvest', -- 'harvest' | 'out' | 'count' (fridge stock count)
   destination   text,                             -- out only: grove|direct|personal|waste
   punnets       integer,                          -- out only: punnets dispatched (optional)
   gross_kg      numeric     not null,             -- harvest: total picked; out: weight leaving

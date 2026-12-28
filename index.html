@@ -918,6 +918,7 @@ body.lang-ar #chartTitle{display:none}
         <div class="fl-typebar">
           <button type="button" class="fl-type on" id="invTypeIn" onclick="invSetType('harvest')">📥 <span id="invTIn"></span></button>
           <button type="button" class="fl-type" id="invTypeOut" onclick="invSetType('out')">📤 <span id="invTOut"></span></button>
+          <button type="button" class="fl-type" id="invTypeCount" onclick="invSetType('count')">🧊 <span id="invTCount"></span></button>
         </div>
         <div class="fl-grid2">
           <div class="fl-row"><label class="fl-lbl" id="invLDate"></label><input type="date" id="invDate" class="fl-input"></div>
@@ -930,7 +931,7 @@ body.lang-ar #chartTitle{display:none}
           <div class="fl-row"><label class="fl-lbl" id="invLKg"></label><input type="number" id="invKg" class="fl-input" step="1" min="0" inputmode="numeric" placeholder="0"></div>
           <div class="fl-row inv-in"><label class="fl-lbl" id="invLRej"></label><input type="number" id="invRej" class="fl-input" step="1" min="0" inputmode="numeric" placeholder="0"></div>
           <div class="fl-row inv-in"><label class="fl-lbl" id="invLSample"></label><input type="number" id="invSample" class="fl-input" step="1" min="0" inputmode="decimal" placeholder="g"></div>
-          <div class="fl-row inv-out" style="display:none"><label class="fl-lbl" id="invLPun"></label><input type="number" id="invPun" class="fl-input" step="1" min="0" inputmode="numeric"></div>
+          <div class="fl-row inv-pun" style="display:none"><label class="fl-lbl" id="invLPun"></label><input type="number" id="invPun" class="fl-input" step="1" min="0" inputmode="numeric"></div>
         </div>
         <div class="fl-row" style="margin-top:12px"><label class="fl-lbl" id="invLPhoto"></label>
           <input type="file" id="invPhotos" class="fl-input" accept="image/*" capture="environment" multiple onchange="invPreview()">
@@ -3287,7 +3288,9 @@ document.addEventListener('DOMContentLoaded',function(){
 const INV_PUNNET_KG=0.25;
 const INV_T={
   title:{en:'Inventory',ar:'المخزون'},sub:{en:'Harvest in · Outflows · Production KPIs',ar:'الوارد · الخارج · مؤشرات الإنتاج'},
-  tIn:{en:'Harvest in',ar:'تسجيل وارد (قطفة)'},tOut:{en:'Outflow',ar:'تسجيل خارج'},
+  tIn:{en:'Harvest in',ar:'تسجيل وارد (قطفة)'},tOut:{en:'Outflow',ar:'تسجيل خارج'},tCount:{en:'Fridge count',ar:'جرد الثلاجة'},
+  kgCount:{en:'Actual weight (g) — optional',ar:'الوزن الفعلي (غرام) — اختياري'},punCount:{en:'Punnets counted in the fridge',ar:'عدد العلب الموجودة في الثلاجة'},needPun:{en:'Enter the number of punnets counted.',ar:'أدخل عدد العلب التي عددتها.'},
+  s_fridge:{en:'🧊 Fridge stock',ar:'🧊 مخزن الثلاجة'},f_expected:{en:'Expected now (from log)',ar:'المتوقع الآن (حسب السجل)'},f_expAt:{en:'expected at count',ar:'المتوقع وقت الجرد'},f_counted:{en:'Last count',ar:'آخر جرد'},f_diff:{en:'Difference at count',ar:'الفرق وقت الجرد'},f_never:{en:'No count yet',ar:'لم يُجرد بعد'},f_ok:{en:'matches',ar:'مطابق'},f_missing:{en:'missing',ar:'ناقص'},f_extra:{en:'extra',ar:'زائد'},f_total:{en:'Total',ar:'الإجمالي'},
   date:{en:'Date',ar:'التاريخ'},variety:{en:'Variety',ar:'الصنف'},line:{en:'Line',ar:'الخط'},dest:{en:'Destination',ar:'وجهة الخارج'},
   kgIn:{en:'Total weight (g)',ar:'الوزن الإجمالي (غرام)'},kgOut:{en:'Weight out (g)',ar:'الوزن الخارج (غرام)'},
   rej:{en:'Rejected (g)',ar:'المرفوض (غرام)'},sample:{en:'10-berry sample (g) — optional',ar:'وزن ١٠ حبات (غ) — اختياري'},
@@ -3324,17 +3327,18 @@ function invSaveCfg(){const c={};for(const k in INV_CFG_IDS){const el=$(INV_CFG_
 function invApplyLang(){
   const set=(id,k)=>{const el=$(id);if(el)el.textContent=it_(k);};
   $('invOverlay').classList.toggle('rtl',siteLang==='ar');
-  set('invTitle','title');set('invSub','sub');set('invTIn','tIn');set('invTOut','tOut');set('invLDate','date');set('invLVar','variety');
-  set('invLLine','line');set('invLDest','dest');set('invLKg',invType==='out'?'kgOut':'kgIn');set('invLRej','rej');set('invLSample','sample');
-  set('invLPun','pun');set('invLPhoto','photo');set('invLNote','note');set('invSubmit','save');set('invCfgTitle','cfg');set('invRecentTitle','recent');
+  set('invTitle','title');set('invSub','sub');set('invTIn','tIn');set('invTOut','tOut');set('invTCount','tCount');set('invLDate','date');set('invLVar','variety');
+  set('invLLine','line');set('invLDest','dest');set('invLKg',invType==='out'?'kgOut':invType==='count'?'kgCount':'kgIn');set('invLRej','rej');set('invLSample','sample');
+  set('invLPun',invType==='count'?'punCount':'pun');set('invLPhoto','photo');set('invLNote','note');set('invSubmit','save');set('invCfgTitle','cfg');set('invRecentTitle','recent');
   set('invCPa','cPa');set('invCPf','cPf');set('invCGa','cGa');set('invCGf','cGf');set('invCDa','cDa');set('invCDf','cDf');set('invCComm','cComm');
   set('invCFixed','cFixed');set('invCVar','cVar');set('invCEnd','cEnd');set('invCfgNote','cfgNote');
   const d=$('invDest'),cur=d.value;d.innerHTML=['grove','direct','personal','waste'].map(v=>`<option value="${v}">${esc(it_('d_'+v))}</option>`).join('');if(cur)d.value=cur;
 }
 function invSetType(t){
-  invType=t;$('invTypeIn').classList.toggle('on',t==='harvest');$('invTypeOut').classList.toggle('on',t==='out');
+  invType=t;$('invTypeIn').classList.toggle('on',t==='harvest');$('invTypeOut').classList.toggle('on',t==='out');$('invTypeCount').classList.toggle('on',t==='count');
   document.querySelectorAll('#invForm .inv-in').forEach(e=>e.style.display=t==='harvest'?'':'none');
   document.querySelectorAll('#invForm .inv-out').forEach(e=>e.style.display=t==='out'?'':'none');
+  document.querySelectorAll('#invForm .inv-pun').forEach(e=>e.style.display=t==='harvest'?'none':'');
   invApplyLang();
 }
 function openInventory(){
@@ -3352,10 +3356,12 @@ async function loadInventory(){
 async function submitInventory(e){
   e.preventDefault();
   const btn=$('invSubmit'),msg=$('invMsg');const g2kg=v=>v===''||v==null?'':String(parseFloat(v)/1000);const kg=g2kg($('invKg').value);
-  if(!(parseFloat(kg)>0)){msg.style.display='block';msg.style.color='var(--danger)';msg.textContent=it_('needKg');return;}
+  if(invType==='count'){if(!($('invPun').value!==''&&parseFloat($('invPun').value)>=0)){msg.style.display='block';msg.style.color='var(--danger)';msg.textContent=it_('needPun');return;}}
+  else if(!(parseFloat(kg)>0)){msg.style.display='block';msg.style.color='var(--danger)';msg.textContent=it_('needKg');return;}
   const payload={entry_type:invType,harvest_date:$('invDate').value,variety:$('invVariety').value,gross_kg:kg,note:$('invNote').value,photos:[]};
   if(invType==='harvest')Object.assign(payload,{line:$('invLine').value,rejected_kg:g2kg($('invRej').value),sample_g:$('invSample').value});
-  else Object.assign(payload,{destination:$('invDest').value,punnets:$('invPun').value});
+  else if(invType==='out')Object.assign(payload,{destination:$('invDest').value,punnets:$('invPun').value});
+  else Object.assign(payload,{punnets:$('invPun').value});
   btn.disabled=true;btn.textContent=it_('saving');msg.style.display='none';
   try{
     for(const f of Array.from($('invPhotos').files||[]).slice(0,6)){try{payload.photos.push(await flCompress(f));}catch(_){}}
@@ -3375,6 +3381,7 @@ function invSummarize(rows,cfg,today){
   D.forEach(d=>s.dest[d]=0);V.forEach(v=>s.vars[v]={gross:0,rej:0,sell:0,out:0,dest:{grove:0,direct:0,personal:0,waste:0}});
   rows.forEach(r=>{
     const v=s.vars[r.variety];if(!v)return;const kg=n(r.gross_kg);
+    if(r.entry_type==='count')return;
     if(r.entry_type==='out'){s.out+=kg;v.out+=kg;if(D.includes(r.destination)){s.dest[r.destination]+=kg;v.dest[r.destination]+=kg;}}
     else{const rj=Math.min(n(r.rejected_kg),kg);s.gross+=kg;s.rej+=rj;s.sell+=kg-rj;v.gross+=kg;v.rej+=rj;v.sell+=kg-rj;
       if(n(r.sample_g)>0){s.sampleG+=n(r.sample_g);s.sampleN+=10;}
@@ -3406,7 +3413,21 @@ function invSummarize(rows,cfg,today){
   const projSell=V.reduce((a,k)=>a+s.vars[k].projSell,0);
   const costs=n(cfg.fixed)+projPun*n(cfg.varCost);
   const totalPlants=plants.albion+plants.festival;
-  return {gross:s.gross,rej:s.rej,sell:s.sell,rejPct:s.gross?s.rej/s.gross*100:0,out:s.out,stock:s.sell-s.out,dest:s.dest,vars:s.vars,
+  // Fridge reconciliation: per variety, the latest physical count vs the stock
+  // the log said should be there at that moment (sellable in − out, entries
+  // filed before the count).
+  const fridge={};
+  V.forEach(k=>{
+    const counts=rows.filter(r=>r.entry_type==='count'&&r.variety===k);
+    const last=counts.length?counts.reduce((a,b)=>String(b.created_at||'')>String(a.created_at||'')?b:a):null;
+    let expAt=null;
+    if(last){expAt=0;rows.forEach(r=>{if(r.variety!==k||r.entry_type==='count'||!(String(r.created_at||'')<String(last.created_at||'')))return;
+      expAt+=r.entry_type==='out'?-n(r.gross_kg):n(r.gross_kg)-Math.min(n(r.rejected_kg),n(r.gross_kg));});}
+    const expNowPun=Math.max(0,s.vars[k].sell-s.vars[k].out)/INV_PUNNET_KG;
+    fridge[k]={expNowPun,last,countedPun:last?n(last.punnets):null,expAtPun:expAt==null?null:Math.max(0,expAt)/INV_PUNNET_KG,
+      diffPun:last?n(last.punnets)-Math.max(0,expAt)/INV_PUNNET_KG:null};
+  });
+  return {fridge,gross:s.gross,rej:s.rej,sell:s.sell,rejPct:s.gross?s.rej/s.gross*100:0,out:s.out,stock:s.sell-s.out,dest:s.dest,vars:s.vars,
     berryG:s.sampleN?s.sampleG/s.sampleN:null,perPlantG:totalPlants?s.sell*1000/totalPlants:null,days:s.days.size,elapsed,remaining,
     daily:elapsed?s.sell/elapsed:0,projSell,projPun,revSoFar,projRev,costs,profit:projRev-costs,missingPrice};
 }
@@ -3418,7 +3439,15 @@ function invRender(){
   const kg=it_('kgUnit'),sar=it_('sar');
   const gm=x=>f(x==null?x:x*1000,0);
   const card=(k,val,sub,cls)=>`<div class="inv-kpi ${cls||''}"><span>${esc(it_(k))}</span><b>${val}</b>${sub?`<small>${sub}</small>`:''}</div>`;
-  let h=`<div class="inv-sec">${esc(it_('s_prod'))}</div><div class="inv-kpis">`
+  const fr=S_.fridge,fv=['albion','festival'];
+  const diffTxt=d=>d==null?'—':Math.abs(d)<1?`✓ ${esc(it_('f_ok'))}`:`${f(Math.abs(d),0)} ${esc(it_('punShort'))} ${esc(it_(d<0?'f_missing':'f_extra'))}`;
+  const diffCls=d=>d==null||Math.abs(d)<1?'':(d<0?'neg':'pos');
+  let h=`<div class="inv-sec">${esc(it_('s_fridge'))}</div><div class="inv-kpis">`
+   +fv.map(k=>card('f_expected',`${f(fr[k].expNowPun,0)} ${esc(it_('punShort'))}`,`${esc(it_(k))} · ≈ ${gm(fr[k].expNowPun*INV_PUNNET_KG)} ${kg}`,'hl')).join('')
+   +card('f_expected',`${f(fv.reduce((a,k)=>a+fr[k].expNowPun,0),0)} ${esc(it_('punShort'))}`,esc(it_('f_total')),'hl')
+   +fv.map(k=>card('f_counted',fr[k].last?`${f(fr[k].countedPun,0)} ${esc(it_('punShort'))}`:'—',`${esc(it_(k))} · ${fr[k].last?esc(fr[k].last.harvest_date):esc(it_('f_never'))}`)).join('')
+   +fv.map(k=>card('f_diff',diffTxt(fr[k].diffPun),`${esc(it_(k))}${fr[k].last?` · ${esc(it_('f_expAt'))}: ${f(fr[k].expAtPun,0)}`:''}`,diffCls(fr[k].diffPun))).join('')
+   +`</div><div class="inv-sec">${esc(it_('s_prod'))}</div><div class="inv-kpis">`
    +card('k_total',`${gm(S_.gross)} ${kg}`)
    +card('k_sell',`${gm(S_.sell)} ${kg}`)
    +card('k_rej',`${f(S_.rejPct)}%`,`${gm(S_.rej)} ${kg}`)
@@ -3444,7 +3473,8 @@ function invRender(){
   const rec=$('invRecent');
   if(!_inv.length){rec.innerHTML=`<div class="rep-loading">${esc(it_('none'))}</div>`;return;}
   rec.innerHTML=_inv.slice().reverse().slice(0,40).map(r=>{
-    const out=r.entry_type==='out';
+    const out=r.entry_type==='out',cnt=r.entry_type==='count';
+    if(cnt){return `<div class="fl-entry"><div class="fl-entry-top"><span class="fl-entry-date">${esc(r.harvest_date)} — 🧊 ${esc(it_('tCount'))}</span><span class="fl-entry-meta">${esc(it_('by'))} ${esc(r.author||'')}</span></div><div class="fl-note">${esc(it_(r.variety))} · <b>${f(r.punnets,0)} ${esc(it_('punShort'))}</b> · ${gm(r.gross_kg)} ${kg}</div>${r.note?`<div class="fl-note">${esc(r.note)}</div>`:''}${(r.photo_urls||[]).length?`<div class="fl-photos">${r.photo_urls.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="" loading="lazy"></a>`).join('')}</div>`:''}</div>`;}
     const head=out?`📤 ${esc(it_('d_'+r.destination))}`:`📥 ${esc(it_('tIn'))}${r.line?` · ${esc(it_('line'))} ${esc(r.line)}`:''}`;
     const det=`${esc(it_(r.variety))} · <b>${gm(r.gross_kg)} ${kg}</b>`+(!out&&+r.rejected_kg?` · ${gm(r.rejected_kg)} ${kg} ${esc(it_('rejShort'))}`:'')+(out&&r.punnets?` · ${esc(r.punnets)} ${esc(it_('punShort'))}`:'')+(!out&&r.sample_g?` · ${f(r.sample_g/10,1)} ${it_('gUnit')}/🍓`:'');
     const ph=(r.photo_urls||[]).map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="" loading="lazy"></a>`).join('');
