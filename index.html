@@ -927,8 +927,8 @@ body.lang-ar #chartTitle{display:none}
             <select id="invLine" class="fl-input"><option value="">—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>
           <div class="fl-row inv-out" style="display:none"><label class="fl-lbl" id="invLDest"></label>
             <select id="invDest" class="fl-input"></select></div>
-          <div class="fl-row"><label class="fl-lbl" id="invLKg"></label><input type="number" id="invKg" class="fl-input" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></div>
-          <div class="fl-row inv-in"><label class="fl-lbl" id="invLRej"></label><input type="number" id="invRej" class="fl-input" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></div>
+          <div class="fl-row"><label class="fl-lbl" id="invLKg"></label><input type="number" id="invKg" class="fl-input" step="1" min="0" inputmode="numeric" placeholder="0"></div>
+          <div class="fl-row inv-in"><label class="fl-lbl" id="invLRej"></label><input type="number" id="invRej" class="fl-input" step="1" min="0" inputmode="numeric" placeholder="0"></div>
           <div class="fl-row inv-in"><label class="fl-lbl" id="invLSample"></label><input type="number" id="invSample" class="fl-input" step="1" min="0" inputmode="decimal" placeholder="g"></div>
           <div class="fl-row inv-out" style="display:none"><label class="fl-lbl" id="invLPun"></label><input type="number" id="invPun" class="fl-input" step="1" min="0" inputmode="numeric"></div>
         </div>
@@ -3289,11 +3289,11 @@ const INV_T={
   title:{en:'Inventory',ar:'المخزون'},sub:{en:'Harvest in · Outflows · Production KPIs',ar:'الوارد · الخارج · مؤشرات الإنتاج'},
   tIn:{en:'Harvest in',ar:'تسجيل وارد (قطفة)'},tOut:{en:'Outflow',ar:'تسجيل خارج'},
   date:{en:'Date',ar:'التاريخ'},variety:{en:'Variety',ar:'الصنف'},line:{en:'Line',ar:'الخط'},dest:{en:'Destination',ar:'وجهة الخارج'},
-  kgIn:{en:'Total weight (kg)',ar:'الوزن الإجمالي (كغ)'},kgOut:{en:'Weight out (kg)',ar:'الوزن الخارج (كغ)'},
-  rej:{en:'Rejected (kg)',ar:'المرفوض (كغ)'},sample:{en:'10-berry sample (g) — optional',ar:'وزن ١٠ حبات (غ) — اختياري'},
+  kgIn:{en:'Total weight (g)',ar:'الوزن الإجمالي (غرام)'},kgOut:{en:'Weight out (g)',ar:'الوزن الخارج (غرام)'},
+  rej:{en:'Rejected (g)',ar:'المرفوض (غرام)'},sample:{en:'10-berry sample (g) — optional',ar:'وزن ١٠ حبات (غ) — اختياري'},
   pun:{en:'Punnets (optional)',ar:'عدد العلب (اختياري)'},photo:{en:'Crop photos',ar:'صور المحصول'},note:{en:'Note',ar:'ملاحظة'},
   save:{en:'Save',ar:'حفظ'},saving:{en:'Saving…',ar:'جارٍ الحفظ…'},saved:{en:'✓ Saved',ar:'✓ تم الحفظ'},
-  needKg:{en:'Enter the weight in kg.',ar:'أدخل الوزن بالكيلوغرام.'},
+  needKg:{en:'Enter the weight in grams.',ar:'أدخل الوزن بالغرام.'},
   d_grove:{en:'Grove (sold)',ar:'قروڤ (مبيع)'},d_direct:{en:'Direct sale',ar:'بيع مباشر'},d_personal:{en:'Personal / home (free)',ar:'استخدام شخصي / البيت (مجاني)'},d_waste:{en:'Waste / spoiled',ar:'هدر / تالف'},
   albion:{en:'Albion',ar:'ألبيون'},festival:{en:'Festival',ar:'فيستيفال'},
   k_total:{en:'Total harvested',ar:'إجمالي المقطوف'},k_sell:{en:'Sellable',ar:'الصالح للبيع'},k_rej:{en:'Grading waste',ar:'نسبة المرفوض'},
@@ -3304,7 +3304,7 @@ const INV_T={
   s_prod:{en:'Production',ar:'الإنتاج'},s_flow:{en:'Where the fruit went',ar:'أين ذهب المحصول'},s_var:{en:'By variety',ar:'حسب الصنف'},s_fin:{en:'Financials (estimate)',ar:'المالية (تقديرية)'},
   recent:{en:'Recent entries',ar:'آخر التسجيلات'},none:{en:'No entries yet — log the first harvest above.',ar:'لا توجد تسجيلات بعد — سجّل أول قطفة بالأعلى.'},
   needPrice:{en:'set prices in settings',ar:'أدخل الأسعار في الإعدادات'},est:{en:'estimate',ar:'تقدير'},
-  kgUnit:{en:'kg',ar:'كغ'},gUnit:{en:'g',ar:'غ'},sar:{en:'SAR',ar:'ريال'},
+  kgUnit:{en:'g',ar:'غ'},gUnit:{en:'g',ar:'غ'},sar:{en:'SAR',ar:'ريال'},
   cfg:{en:'⚙️ Pricing & cost assumptions',ar:'⚙️ إعدادات الأسعار والتكاليف'},
   cPa:{en:'Albion plants',ar:'عدد نباتات ألبيون'},cPf:{en:'Festival plants',ar:'عدد نباتات فيستيفال'},
   cGa:{en:'Albion punnet price on Grove (SAR)',ar:'سعر علبة ألبيون في قروڤ (ريال)'},cGf:{en:'Festival punnet price on Grove (SAR)',ar:'سعر علبة فيستيفال في قروڤ (ريال)'},
@@ -3351,10 +3351,10 @@ async function loadInventory(){
 }
 async function submitInventory(e){
   e.preventDefault();
-  const btn=$('invSubmit'),msg=$('invMsg');const kg=$('invKg').value;
+  const btn=$('invSubmit'),msg=$('invMsg');const g2kg=v=>v===''||v==null?'':String(parseFloat(v)/1000);const kg=g2kg($('invKg').value);
   if(!(parseFloat(kg)>0)){msg.style.display='block';msg.style.color='var(--danger)';msg.textContent=it_('needKg');return;}
   const payload={entry_type:invType,harvest_date:$('invDate').value,variety:$('invVariety').value,gross_kg:kg,note:$('invNote').value,photos:[]};
-  if(invType==='harvest')Object.assign(payload,{line:$('invLine').value,rejected_kg:$('invRej').value,sample_g:$('invSample').value});
+  if(invType==='harvest')Object.assign(payload,{line:$('invLine').value,rejected_kg:g2kg($('invRej').value),sample_g:$('invSample').value});
   else Object.assign(payload,{destination:$('invDest').value,punnets:$('invPun').value});
   btn.disabled=true;btn.textContent=it_('saving');msg.style.display='none';
   try{
@@ -3416,23 +3416,24 @@ function invRender(){
   const S_=invSummarize(_inv,invCfg(),today);
   const f=(x,d=1)=>(x==null||!isFinite(x))?'—':Number(x).toLocaleString(siteLang==='ar'?'ar-SA':'en-US',{maximumFractionDigits:d,minimumFractionDigits:0});
   const kg=it_('kgUnit'),sar=it_('sar');
+  const gm=x=>f(x==null?x:x*1000,0);
   const card=(k,val,sub,cls)=>`<div class="inv-kpi ${cls||''}"><span>${esc(it_(k))}</span><b>${val}</b>${sub?`<small>${sub}</small>`:''}</div>`;
   let h=`<div class="inv-sec">${esc(it_('s_prod'))}</div><div class="inv-kpis">`
-   +card('k_total',`${f(S_.gross)} ${kg}`)
-   +card('k_sell',`${f(S_.sell)} ${kg}`)
-   +card('k_rej',`${f(S_.rejPct)}%`,`${f(S_.rej)} ${kg}`)
-   +card('k_stock',`${f(S_.stock)} ${kg}`,`≈ ${f(Math.max(0,S_.stock)/INV_PUNNET_KG,0)} ${esc(it_('punShort'))}`,'hl')
+   +card('k_total',`${gm(S_.gross)} ${kg}`)
+   +card('k_sell',`${gm(S_.sell)} ${kg}`)
+   +card('k_rej',`${f(S_.rejPct)}%`,`${gm(S_.rej)} ${kg}`)
+   +card('k_stock',`${gm(S_.stock)} ${kg}`,`≈ ${f(Math.max(0,S_.stock)/INV_PUNNET_KG,0)} ${esc(it_('punShort'))}`,'hl')
    +card('k_perplant',`${f(S_.perPlantG,0)} ${it_('gUnit')}`)
    +card('k_berry',S_.berryG?`${f(S_.berryG)} ${it_('gUnit')}`:'—')
    +card('k_days',f(S_.days,0))
-   +card('k_daily',`${f(S_.daily)} ${kg}`)
-   +card('k_proj',`${f(S_.projSell,0)} ${kg}`,esc(it_('est')),'hl')
+   +card('k_daily',`${gm(S_.daily)} ${kg}`)
+   +card('k_proj',`${gm(S_.projSell)} ${kg}`,esc(it_('est')),'hl')
    +card('k_projp',f(S_.projPun,0),esc(it_('est')))
    +`</div><div class="inv-sec">${esc(it_('s_flow'))}</div><div class="inv-kpis">`
-   +['grove','direct','personal','waste'].map(d=>card('d_'+d,`${f(S_.dest[d])} ${kg}`,S_.out?`${f(S_.dest[d]/S_.out*100,0)}%`:'')).join('')
-   +card('k_out',`${f(S_.out)} ${kg}`)
-   +`</div><div class="inv-sec">${esc(it_('s_var'))}</div><div class="rep-table-wrap"><table class="rep-table"><thead><tr><th>${esc(it_('variety'))}</th><th>${esc(it_('k_total'))}</th><th>${esc(it_('k_sell'))}</th><th>${esc(it_('k_rej'))}</th><th>${esc(it_('k_perplant'))}</th><th>${esc(it_('k_stock'))}</th><th>${esc(it_('k_proj'))}</th></tr></thead><tbody>`
-   +['albion','festival'].map(k=>{const v=S_.vars[k];return `<tr><td>${esc(it_(k))}</td><td>${f(v.gross)}</td><td>${f(v.sell)}</td><td>${v.gross?f(v.rej/v.gross*100):'—'}%</td><td>${f(v.perPlantG,0)} ${it_('gUnit')}</td><td>${f(v.stock)}</td><td>${f(v.projSell,0)}</td></tr>`;}).join('')
+   +['grove','direct','personal','waste'].map(d=>card('d_'+d,`${gm(S_.dest[d])} ${kg}`,S_.out?`${f(S_.dest[d]/S_.out*100,0)}%`:'')).join('')
+   +card('k_out',`${gm(S_.out)} ${kg}`)
+   +`</div><div class="inv-sec">${esc(it_('s_var'))}</div><div class="rep-table-wrap"><table class="rep-table"><thead><tr><th>${esc(it_('variety'))}</th><th>${esc(it_('k_total'))} (${kg})</th><th>${esc(it_('k_sell'))} (${kg})</th><th>${esc(it_('k_rej'))}</th><th>${esc(it_('k_perplant'))}</th><th>${esc(it_('k_stock'))} (${kg})</th><th>${esc(it_('k_proj'))} (${kg})</th></tr></thead><tbody>`
+   +['albion','festival'].map(k=>{const v=S_.vars[k];return `<tr><td>${esc(it_(k))}</td><td>${gm(v.gross)}</td><td>${gm(v.sell)}</td><td>${v.gross?f(v.rej/v.gross*100):'—'}%</td><td>${f(v.perPlantG,0)} ${it_('gUnit')}</td><td>${gm(v.stock)}</td><td>${gm(v.projSell)}</td></tr>`;}).join('')
    +`</tbody></table></div><div class="inv-sec">${esc(it_('s_fin'))}</div><div class="inv-kpis">`
    +card('k_rev',`${f(S_.revSoFar,0)} ${sar}`)
    +card('k_prev',`${f(S_.projRev,0)} ${sar}`,S_.missingPrice?esc(it_('needPrice')):esc(it_('est')))
@@ -3445,7 +3446,7 @@ function invRender(){
   rec.innerHTML=_inv.slice().reverse().slice(0,40).map(r=>{
     const out=r.entry_type==='out';
     const head=out?`📤 ${esc(it_('d_'+r.destination))}`:`📥 ${esc(it_('tIn'))}${r.line?` · ${esc(it_('line'))} ${esc(r.line)}`:''}`;
-    const det=`${esc(it_(r.variety))} · <b>${f(r.gross_kg,2)} ${kg}</b>`+(!out&&+r.rejected_kg?` · ${f(r.rejected_kg,2)} ${kg} ${esc(it_('rejShort'))}`:'')+(out&&r.punnets?` · ${esc(r.punnets)} ${esc(it_('punShort'))}`:'')+(!out&&r.sample_g?` · ${f(r.sample_g/10,1)} ${it_('gUnit')}/🍓`:'');
+    const det=`${esc(it_(r.variety))} · <b>${gm(r.gross_kg)} ${kg}</b>`+(!out&&+r.rejected_kg?` · ${gm(r.rejected_kg)} ${kg} ${esc(it_('rejShort'))}`:'')+(out&&r.punnets?` · ${esc(r.punnets)} ${esc(it_('punShort'))}`:'')+(!out&&r.sample_g?` · ${f(r.sample_g/10,1)} ${it_('gUnit')}/🍓`:'');
     const ph=(r.photo_urls||[]).map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="" loading="lazy"></a>`).join('');
     return `<div class="fl-entry"><div class="fl-entry-top"><span class="fl-entry-date">${esc(r.harvest_date)} — ${head}</span><span class="fl-entry-meta">${esc(it_('by'))} ${esc(r.author||'')}</span></div><div class="fl-note">${det}</div>${r.note?`<div class="fl-note">${esc(r.note)}</div>`:''}${ph?`<div class="fl-photos">${ph}</div>`:''}</div>`;
   }).join('');
