@@ -93,6 +93,22 @@ describe('api/data/harvest-save', () => {
     expect(res.statusCode).toBe(400);
   });
 
+  it('records a fridge count, defaulting weight to punnets x 250 g', async () => {
+    let inserted;
+    nock(SUPA).post('/rest/v1/harvest_logs', (b) => { inserted = b; return true; }).reply(201, [{ id: 'c1' }]);
+    const res = makeRes();
+    await save(post({ entry_type: 'count', variety: 'festival', punnets: '14' }), res);
+    await waitUntilEnded(res);
+    expect(res.statusCode).toBe(200);
+    expect(inserted).toMatchObject({ entry_type: 'count', punnets: 14, gross_kg: 3.5, rejected_kg: 0, destination: null, line: null });
+  });
+
+  it('requires punnets for a fridge count', async () => {
+    const res = makeRes();
+    await save(post({ entry_type: 'count', variety: 'albion', gross_kg: 1 }), res);
+    expect(res.statusCode).toBe(400);
+  });
+
   it('rejects an invalid photo', async () => {
     const res = makeRes();
     await save(post({ variety: 'albion', gross_kg: 1, photos: ['not-an-image'] }), res);

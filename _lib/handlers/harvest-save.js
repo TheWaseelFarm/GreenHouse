@@ -3,6 +3,8 @@
 //     weight, optional 10-berry sample weight.
 //   • entry_type 'out': fruit leaving stock — variety, weight, destination
 //     (grove | direct | personal | waste), optional punnet count.
+//   • entry_type 'count': a fridge stock count — variety and punnets found
+//     (weight optional, defaults to punnets × 250 g).
 // Both take a note and up to 6 photos (public `plant-photos` bucket under
 // harvest/). Any authenticated user may log.
 
@@ -54,16 +56,21 @@ module.exports = async (req, res) => {
   const variety = VARIETIES.includes(body.variety) ? body.variety : null;
   if (!variety) return res.status(400).json({ error: 'Choose the variety (Albion or Festival).' });
 
-  const entry_type = body.entry_type === 'out' ? 'out' : 'harvest';
+  const entry_type = ['out', 'count'].includes(body.entry_type) ? body.entry_type : 'harvest';
   const destination = entry_type === 'out' ? (DESTINATIONS.includes(body.destination) ? body.destination : null) : null;
   if (entry_type === 'out' && !destination) return res.status(400).json({ error: 'Choose where the fruit went (Grove, direct sale, personal use or waste).' });
 
-  const gross_kg = num(body.gross_kg, 0.01, 1000);
-  if (gross_kg == null) return res.status(400).json({ error: 'Enter the weight in kg.' });
+  // A fridge count (جرد الثلاجة) records the punnets physically found; the
+  // weight is optional and defaults to punnets × 250 g.
+  const punnetsN = entry_type === 'harvest' ? null : num(body.punnets, 0, 100000);
+  if (entry_type === 'count' && punnetsN == null) return res.status(400).json({ error: 'Enter the number of punnets counted in the fridge.' });
 
-  const rejected_kg = entry_type === 'out' ? 0 : (num(body.rejected_kg, 0, 1000) ?? 0);
+  let gross_kg = num(body.gross_kg, entry_type === 'count' ? 0 : 0.01, 1000);
+  if (gross_kg == null && entry_type === 'count') gross_kg = Math.round(punnetsN) * 0.25;
+  if (gross_kg == null) return res.status(400).json({ error: 'Enter the weight.' });
+
+  const rejected_kg = entry_type === 'harvest' ? (num(body.rejected_kg, 0, 1000) ?? 0) : 0;
   if (rejected_kg > gross_kg) return res.status(400).json({ error: 'Rejected weight cannot exceed the total weight.' });
-  const punnetsN = entry_type === 'out' ? num(body.punnets, 0, 100000) : null;
 
   const lineN = num(body.line, 1, 99);
   const sample_g = num(body.sample_g, 1, 2000);
@@ -72,9 +79,9 @@ module.exports = async (req, res) => {
 
   const row = {
     harvest_date, entry_type, destination, variety, gross_kg, rejected_kg,
-    sample_g: entry_type === 'out' ? null : sample_g,
+    sample_g: entry_type === 'harvest' ? sample_g : null,
     punnets: punnetsN == null ? null : Math.round(punnetsN),
-    line: entry_type === 'out' || lineN == null ? null : Math.round(lineN),
+    line: entry_type !== 'harvest' || lineN == null ? null : Math.round(lineN),
     note: clip(body.note, 1000) || null,
     author: clip(req.user && (req.user.user || req.user.email), 120) || 'unknown',
   };
