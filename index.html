@@ -3288,7 +3288,7 @@ document.addEventListener('DOMContentLoaded',function(){
 const INV_PUNNET_KG=0.25;
 const INV_T={
   title:{en:'Inventory',ar:'المخزون'},sub:{en:'Harvest in · Outflows · Production KPIs',ar:'الوارد · الخارج · مؤشرات الإنتاج'},
-  tIn:{en:'Harvest in',ar:'تسجيل وارد (قطفة)'},tOut:{en:'Outflow',ar:'تسجيل خارج'},tCount:{en:'Fridge count',ar:'جرد الثلاجة'},
+  tIn:{en:'Harvest in',ar:'تسجيل وارد (قطفة)'},tOut:{en:'Outflow',ar:'تسجيل خارج'},tCount:{en:'Fridge count',ar:'جرد الثلاجة'},sessExp:{en:'Your session has expired — taking you to sign in again…',ar:'انتهت جلسة الدخول — جارٍ تحويلك لتسجيل الدخول من جديد…'},loadErr:{en:'Could not load the inventory. Check the connection and try again.',ar:'تعذّر تحميل المخزون. تأكد من الاتصال وحاول مرة أخرى.'},
   kgCount:{en:'Actual weight (g) — optional',ar:'الوزن الفعلي (غرام) — اختياري'},punCount:{en:'Punnets counted in the fridge',ar:'عدد العلب الموجودة في الثلاجة'},needPun:{en:'Enter the number of punnets counted.',ar:'أدخل عدد العلب التي عددتها.'},
   s_fridge:{en:'🧊 Fridge stock',ar:'🧊 مخزن الثلاجة'},f_expected:{en:'Expected now (from log)',ar:'المتوقع الآن (حسب السجل)'},f_expAt:{en:'expected at count',ar:'المتوقع وقت الجرد'},f_counted:{en:'Last count',ar:'آخر جرد'},f_diff:{en:'Difference at count',ar:'الفرق وقت الجرد'},f_never:{en:'No count yet',ar:'لم يُجرد بعد'},f_ok:{en:'matches',ar:'مطابق'},f_missing:{en:'missing',ar:'ناقص'},f_extra:{en:'extra',ar:'زائد'},f_total:{en:'Total',ar:'الإجمالي'},
   date:{en:'Date',ar:'التاريخ'},variety:{en:'Variety',ar:'الصنف'},line:{en:'Line',ar:'الخط'},dest:{en:'Destination',ar:'وجهة الخارج'},
@@ -3349,8 +3349,18 @@ function openInventory(){
 }
 function closeInventory(){$('invOverlay').classList.remove('open');lockScroll(false);}
 function invPreview(){const box=$('invPreviewBox');box.innerHTML='';Array.from($('invPhotos').files||[]).slice(0,6).forEach(f=>{const im=document.createElement('img');im.src=URL.createObjectURL(f);box.appendChild(im);});}
+// Sessions last 8h; a page left open past that gets 401s. Say so and send the
+// user to sign in instead of failing silently.
+function invSessionExpired(){const m=$('invMsg');if(m){m.style.display='block';m.style.color='var(--danger)';m.textContent=it_('sessExp');}
+  const d=$('invDash');if(d)d.innerHTML=`<div class="rep-loading" style="color:var(--danger)">${esc(it_('sessExp'))}</div>`;
+  setTimeout(()=>{location.href='/login';},2500);}
 async function loadInventory(){
-  try{const r=await fetch('/api/harvest-list');const j=await r.json();_inv=Array.isArray(j)?j:[];}catch(_){_inv=[];}
+  try{const r=await fetch('/api/harvest-list',{cache:'no-store',credentials:'same-origin'});
+    if(r.status===401){invSessionExpired();return;}
+    const j=await r.json();
+    if(!r.ok||!Array.isArray(j)){const d=$('invDash');if(d)d.innerHTML=`<div class="rep-loading" style="color:var(--danger)">${esc(it_('loadErr'))}</div>`;return;}
+    _inv=j;}
+  catch(_){const d=$('invDash');if(d)d.innerHTML=`<div class="rep-loading" style="color:var(--danger)">${esc(it_('loadErr'))}</div>`;return;}
   invRender();
 }
 async function submitInventory(e){
@@ -3365,8 +3375,9 @@ async function submitInventory(e){
   btn.disabled=true;btn.textContent=it_('saving');msg.style.display='none';
   try{
     for(const f of Array.from($('invPhotos').files||[]).slice(0,6)){try{payload.photos.push(await flCompress(f));}catch(_){}}
-    const res=await fetch('/api/harvest-save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-    const data=await res.json();if(!res.ok)throw new Error(data.error||'Save failed');
+    const res=await fetch('/api/harvest-save',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    if(res.status===401){invSessionExpired();return;}
+    const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.error||('Save failed ('+res.status+')'));
     msg.style.display='block';msg.style.color='#16894E';msg.textContent=it_('saved');
     ['invKg','invRej','invSample','invPun','invNote','invPhotos'].forEach(id=>{const el=$(id);if(el)el.value='';});$('invPreviewBox').innerHTML='';
     loadInventory();
